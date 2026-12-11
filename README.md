@@ -2,25 +2,29 @@
 
 [English version](README.en.md)
 
-Приложение для LuCI (OpenWrt), чтобы **хранить список стратегий nfqws** ([zapret](https://github.com/bol-van/zapret)), **проверять каждую из них прямо с роутера** на YouTube (сайт, API, превью, реальный видеопоток) и **применять понравившуюся одной кнопкой**.
-
-Зачем: ТСПУ регулярно меняет поведение, и стратегия, которая работала вчера, сегодня может давать «превью грузятся, видео — нет». Вместо ручного перебора параметров через ssh — список в LuCI, кнопка «Тестировать все» и цветная таблица результатов.
+Приложение для LuCI (OpenWrt), которое **само разворачивает `nfqws` ([zapret](https://github.com/bol-van/zapret)) и недостающие пакеты**, **хранит список стратегий**, **проверяет каждую из них прямо с роутера** на YouTube (сайт, превью, аватары, API, реальный видеопоток и QUIC), **применяет лучшую одной кнопкой** и **умеет автоматически переключать стратегию через лёгкий watchdog с гистерезисом**, если текущая деградировала.
 
 ## Возможности
 
-- Список стратегий в UCI (`/etc/config/nfqws`): добавить, отредактировать, удалить, перетащить, **импортировать пачкой** (`название|параметры` по строке).
-- **Изолированный тест** каждой стратегии: временный nfqws на отдельной очереди обрабатывает только трафик тестового curl — рабочий трафик не затрагивается, тестировать можно в любой момент.
-- Проверки:
+- **Самостоятельное развёртывание `nfqws`**: автоопределение архитектуры OpenWrt (`x86_64`, `arm64`, `arm`, `mipsel`, `mips`, `mips64`, `x86`, `ppc`, `lexra`), доустановка недостающих зависимостей (`apk` на OpenWrt 25.x / `opkg` на 24.x и старше), скачивание `zapret-v*-openwrt-embedded.tar.gz` с GitHub Releases, проверка SHA-256 и установка в `/usr/bin/nfqws` — автоматически при установке или по кнопке **«Установить / обновить nfqws»** в LuCI.
+- **Список стратегий в UCI** (`/etc/config/nfqws`): добавить, отредактировать, удалить, перетащить, **импортировать пачкой** (`название|параметры` по строке).
+- **Изолированный тест каждой стратегии** (очередь **201**, порты **61000–61999**, `nobody:nogroup`): рабочий трафик не затрагивается, входящие `SYN-ACK` тоже передаются в `nfqws` (работает `--dpi-desync-autottl`).
+- **Проверки и пороги качества** (зелёный = ОК, оранжевый = прошло, но медленно/троттлинг, красный = сбой):
   | Метка | Что проверяется |
   |---|---|
-  | сайт | `https://www.youtube.com/` целиком (~1 МБ) |
+  | сайт | `https://www.youtube.com/` (~1 МБ) + стабильность на 2-м IP |
   | превью | `i.ytimg.com` (картинка ~100 КБ) |
-  | API | `youtubei.googleapis.com` — InnerTube API, через него приложение получает ленту и ссылки на видео |
-  | видео-узел | TLS-рукопожатие с узлом `*.googlevideo.com`, назначенным вашему провайдеру |
-  | поток | **реальная загрузка 2 МБ видео** с этого узла — ловит DPI, который пропускает соединение, но душит данные после первых ~16 КБ |
-- «Тест без обхода» — показывает, что именно блокируется у провайдера.
-- «Применить» — стратегия становится рабочей, nfqws перезапускается.
-- Статус сервиса: запущен ли nfqws, активная стратегия, командная строка, счётчик пакетов.
+  | аватары | `yt3.ggpht.com` на 2 разных IP |
+  | API | `youtubei.googleapis.com` на 2 разных IP (InnerTube API) |
+  | видео-узел | TLS-рукопожатие с назначенным узлом `*.googlevideo.com` |
+  | поток | **реальная загрузка 2 МБ видео** (1 МБ в быстром режиме watchdog) с контролем минимальной скорости |
+  | QUIC | *(в режиме `quic_mode=bypass`)* реальный RFC 9000 QUIC v1 Initial → Server Initial/Handshake с проверкой `SCID/DCID` |
+- **Переключаемый режим QUIC (UDP 443)** под любого провайдера без настроек на клиентах Wi-Fi:
+  - `bypass` — обход QUIC через `nfqws` (`--dpi-desync-fake-quic=quic_initial_www_google_com.bin`);
+  - `block` — блокировка QUIC на роутере для всех клиентов: `filter-rr=HTTPS` в `dnsmasq` (вырезает DNS-подсказки `alpn=h3`) + `reject` помеченного UDP 443;
+  - `off` — чистый TCP, UDP 443 и DNS не трогаются.
+- **Автопереключение (Watchdog с гистерезисом)**: отдельный procd-сервис `nfqws-watchdog` периодически проверяет активную стратегию, предварительно убеждаясь, что WAN жив; после серии провалов/троттлинга (`fail_threshold`) сам находит рабочую стратегию (сначала среди ранее лучших по рейтингу `score`), применяет её и ведёт журнал переключений в LuCI.
+- **Либеральный режим conntrack TCP (`nf_conntrack_tcp_be_liberal=1`)**: не даёт `fw4` дропать пакеты `badseq`/`seqovl`/`disorder` как `ct state invalid`.
 - Интерфейс на русском и английском.
 
 ## Как это устроено
@@ -29,26 +33,20 @@
 flowchart LR
     C[Клиент в LAN] --> M[mihomo / OpenClash]
     M -- "VPN-узлы" --> V[VPS]
-    M -- "outbound NFQWS<br/>direct, routing-mark 0x4d2" --> N["nft: inet zapret<br/>meta mark 0x4d2 → NFQUEUE 200"]
+    M -- "outbound NFQWS<br/>direct, routing-mark 0x4d2" --> N["nft: inet zapret<br/>meta mark 0x4d2 → NFQUEUE 200<br/>ct reply 1-3 → NFQUEUE 200"]
     N --> Q[nfqws] --> W[WAN]
 ```
 
-nfqws **не перехватывает весь трафик**. В очередь попадают только пакеты с меткой (по умолчанию `0x4d2` = 1234). Метку ставит тот, кто решает, что пускать в обход, — обычно `direct`-outbound с `routing-mark` в mihomo/OpenClash или sing-box. Так обход — это обычный узел, который можно выбрать в панели и который проверяется health-check’ом, с автоматическим откатом на VPN.
-
-Правила живут в собственной таблице `inet zapret`, поэтому перезапуск OpenClash их не сносит. `queue flags bypass`: если nfqws упал, пакеты идут дальше без обработки, а не теряются.
-
-Тест: временный nfqws на очереди **201**, nft-таблица `inet nfqws_tuner` ловит только пакеты curl с исходных портов **61000–61999** (вне эфемерного диапазона ядра, рабочие соединения туда не попадают). curl запускается от `nobody:nogroup` — OpenClash пропускает gid 65534 мимо себя (так ходит сам mihomo), поэтому тест идёт прямо в WAN, как и узел NFQWS. DNS — напрямую через `77.88.8.8` (fake-ip mihomo не годится).
+`nfqws` **не перехватывает весь трафик**. В очередь попадают только пакеты с меткой (по умолчанию `0x4d2` = 1234) и первые 1–3 ответных пакета этих же соединений (`ct mark 0x4d2`, чтобы корректно работал `autottl`). Правила живут в собственной таблице `inet zapret`, поэтому перезапуск OpenClash их не сносит. `queue flags bypass`: если `nfqws` остановлен, пакеты идут дальше, а не теряются.
 
 ## Требования
 
 - OpenWrt 23.05+ с LuCI на JS (проверено на **25.12**, x86_64).
-- `nfqws` из [zapret](https://github.com/bol-van/zapret/releases) в `/usr/bin/nfqws` (путь меняется опцией `nfqws_bin`).
-- Пакеты: `curl`, `jsonfilter`, `nftables`, `kmod-nft-queue`, `rpcd-mod-ucode` (на свежих OpenWrt почти всё уже стоит).
-- Что-то, что ставит метку на трафик для обхода (пример для mihomo — ниже).
+- Пакеты (`curl`, `jsonfilter`, `nftables`, `kmod-nft-queue`, `rpcd-mod-ucode`, `ucode-mod-socket`) и сам бинарник `/usr/bin/nfqws` — **установятся автоматически** скриптом `tools/install.sh` или кнопкой в LuCI.
 
 ## Установка
 
-### Вариант 1. Без сборки, из исходников (рекомендуется для начала)
+### Вариант 1. Без сборки, из исходников
 
 С компьютера:
 
@@ -57,22 +55,20 @@ scp -r luci-app-nfqws-tuner root@192.168.1.1:/tmp/
 ssh root@192.168.1.1 sh /tmp/luci-app-nfqws-tuner/tools/install.sh
 ```
 
-> На Windows без `scp -r` с Linux-окончаниями строк: клонируйте репозиторий через git (файл `.gitattributes` сохраняет LF), либо используйте WinSCP.
-
 Скрипт:
-- делает бэкап `/etc/init.d/nfqws` и `/etc/config/nfqws` в `/root/nfqws-tuner-backup-<дата>/`;
+- делает бэкап `/etc/init.d/nfqws`, `/etc/init.d/nfqws-watchdog` и `/etc/config/nfqws` в `/root/nfqws-tuner-backup-<дата>/`;
 - раскладывает файлы, ставит русский перевод из `dist/`;
-- при первой установке создаёт `/etc/config/nfqws` со списком из `root/usr/share/nfqws-tuner/strategies.txt` (существующий конфиг не трогает);
-- перезагружает rpcd, включает и перезапускает сервис `nfqws`.
+- создаёт `/etc/config/nfqws` при первой установке или аккуратно добавляет новые опции (`quic_mode`, `be_liberal`, секция `watchdog`) при обновлении;
+- если `/usr/bin/nfqws` нет — автоматически доустанавливает пакеты и скачивает подходящий под архитектуру `nfqws` с `bol-van/zapret`;
+- перезагружает `rpcd`, включает и запускает `nfqws` и `nfqws-watchdog`.
 
-Повторный запуск = обновление. Удаление: `sh tools/uninstall.sh` (`--purge` — удалить и конфиг).
+Повторный запуск = безопасное обновление. Удаление: `sh tools/uninstall.sh` (`--purge` — удалить и конфиг).
 
 Дальше: **LuCI → Службы → NFQWS** (обновите страницу через Ctrl+F5).
 
 ### Вариант 2. Сборка пакета в OpenWrt SDK
 
 ```sh
-# SDK под вашу версию и архитектуру: https://downloads.openwrt.org/releases/
 tar xf openwrt-sdk-*.tar.zst && cd openwrt-sdk-*/
 ./scripts/feeds update -a && ./scripts/feeds install -a
 cp -r /path/to/luci-app-nfqws-tuner package/
@@ -80,13 +76,7 @@ make defconfig
 make package/luci-app-nfqws-tuner/compile V=s
 ```
 
-Готовые пакеты появятся в `bin/packages/*/base/`:
-- `luci-app-nfqws-tuner-*.apk` (OpenWrt 25.x, apk) или `.ipk` (24.10 и старше, opkg);
-- `luci-i18n-nfqws-tuner-ru-*` — русский перевод (собирается из `po/ru/` автоматически).
-
-Пакет не привязан к архитектуре (`LUCI_PKGARCH:=all`), один файл подходит для любого роутера той же ветки OpenWrt.
-
-Установка на роутер:
+Установка на роутер (`postinst` сам развернёт `nfqws`, если его нет):
 
 ```sh
 # OpenWrt 25.x
@@ -98,6 +88,14 @@ opkg install /tmp/luci-app-nfqws-tuner_*.ipk /tmp/luci-i18n-nfqws-tuner-ru_*.ipk
 ## Интеграция с mihomo / OpenClash (пример)
 
 ```yaml
+dns:
+  nameserver-policy:
+    "+.youtube.com": [77.88.8.8, 77.88.8.1]
+    "+.googlevideo.com": [77.88.8.8, 77.88.8.1]
+    "+.ytimg.com": [77.88.8.8, 77.88.8.1]
+    "+.ggpht.com": [77.88.8.8, 77.88.8.1]
+    "youtubei.googleapis.com": [77.88.8.8, 77.88.8.1]
+
 proxies:
   - name: NFQWS
     type: direct
@@ -107,8 +105,6 @@ proxy-groups:
   - name: YOUTUBE-PASS
     type: fallback
     proxies: [DIRECT, NFQWS, PROXY]
-    # проверяем API, а не главную страницу: главная может открываться,
-    # когда видео уже не работает
     url: https://youtubei.googleapis.com/generate_204
     interval: 60
   - name: YOUTUBE
@@ -116,72 +112,74 @@ proxy-groups:
     proxies: [YOUTUBE-PASS, DIRECT, NFQWS, PROXY]
 
 rules:
-  # видео с кэша Google у провайдера (российские IP) — через NFQWS;
-  # собственные узлы Google ТСПУ блокирует по IP (TCP не устанавливается,
-  # nfqws не поможет, плеер висит 5–30 с на таймаутах) — их через VPN
   - DOMAIN,redirector.googlevideo.com,YOUTUBE
+  # Зарубежные preconnect-узлы *.c.youtube.com ТСПУ блокирует по IP — обрываем сразу (1 мс)
+  - AND,((DOMAIN-SUFFIX,c.youtube.com),(NOT,((GEOIP,RU,no-resolve)))),REJECT
   - AND,((DOMAIN-SUFFIX,googlevideo.com),(NOT,((GEOIP,RU,no-resolve)))),PROXY
+  # Если группа ADS стоит на DIRECT, эти домены на YouTube виснут 5–10 с на ТСПУ;
+  # через YOUTUBE (NFQWS, РФ IP) отвечают за ~250 мс и не включают рекламу
+  - DOMAIN,googleads.g.doubleclick.net,YOUTUBE
+  - DOMAIN,static.doubleclick.net,YOUTUBE
   - GEOSITE,youtube,YOUTUBE
 ```
 
-Рекомендуется включить в OpenClash «Disable QUIC» (или правило `AND,((NETWORK,UDP),(DST-PORT,443),(GEOSITE,youtube)),REJECT`): тогда клиенты сразу идут по TCP, где работает стратегия.
-
-> **Видео стартует через 5–30 секунд, хотя все проверки 5/5?** Плеер получает основной узел (обычно кэш у провайдера) и запасные (`mn=` в ссылке) — собственные узлы Google (`74.125.x`, `173.194.x`…). Если они заблокированы по IP, пакеты молча теряются, и плеер ждёт таймаут. Правило `AND,((DOMAIN-SUFFIX,googlevideo.com),(NOT,((GEOIP,RU,no-resolve)))),PROXY` выше отправляет такие узлы через VPN, а кэш провайдера оставляет на NFQWS.
-
-## Работа с интерфейсом
-
-1. **Тест без обхода** — убедитесь, что без nfqws всё красное (иначе тестировать нечего).
-2. **Тестировать все** — около 15–40 с на стратегию; результаты обновляются на лету. Наведите курсор на метку — увидите HTTP-код, время TLS, скорость, код ошибки curl.
-3. Выберите стратегию с **5/5** и хорошей скоростью потока → **Применить**.
-4. Проверьте YouTube на реальном устройстве.
-
-Свои стратегии — блок «Импорт списка» (потом «Сохранить и применить») или «Добавить» внизу таблицы. Фейковые ClientHello для `--dpi-desync-fake-tls` / `--dpi-desync-split-seqovl-pattern` лежат в `/usr/share/nfqws-tuner/fake/`.
-
-> «Применить» работает с сохранённым конфигом: если вы правили стратегии, сначала «Сохранить и применить».
+- Если у вашего провайдера QUIC пробивается (`QUIC` в тесте зелёный): выберите в LuCI режим **«Обход через nfqws»** и отключите глобальный `Disable QUIC` в OpenClash.
+- Если провайдер душит/режет QUIC: выберите **«Блокировать на роутере (фильтр HTTPS в dnsmasq + reject)»** — все клиенты в Wi-Fi перестанут тратить время на QUIC-таймауты без настроек на самих устройствах.
 
 ## Конфигурация `/etc/config/nfqws`
 
 ```
 config main 'main'
 	option enabled '1'
-	option active 'cfg022a78'          # секция стратегии для TCP
-	option udp_args '--filter-udp=443 --dpi-desync=fake --dpi-desync-repeats=6'
-	option mark '0x4d2'                 # fwmark пакетов для nfqws
-	option qnum '200'                   # номер NFQUEUE (201 занят тестами)
-	option nfqws_bin '/usr/bin/nfqws'   # необязательно
+	option active 'cfg022a78'
+	option quic_mode 'bypass'
+	option udp_args '--filter-udp=443 --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic=/usr/share/nfqws-tuner/fake/quic_initial_www_google_com.bin'
+	option be_liberal '1'
+	option mark '0x4d2'
+	option qnum '200'
+	option nfqws_bin '/usr/bin/nfqws'
 
-config strategy
-	option name 'multisplit seqovl=1, host+1 (default)'
-	option args '--filter-tcp=443 --dpi-desync=multisplit --dpi-desync-split-pos=1,host+1,midsld --dpi-desync-split-seqovl=1'
+config watchdog 'watchdog'
+	option enabled '1'
+	option interval '180'
+	option fail_threshold '2'
+	option retry_delay '15'
+	option min_speed_kbps '1500'
+	option max_tls_ms '1200'
+	option cooldown '600'
+	option check_stream '1'
 ```
-
-Итоговая команда: `nfqws --qnum=<qnum> --uid=0:0 <args активной стратегии> [--new <udp_args>]`.
 
 ## Командная строка
 
 ```sh
-ubus call nfqws-tuner status                       # состояние и результаты
-ubus call nfqws-tuner test '{"jobs":[{"id":"x","args":"--filter-tcp=443 --dpi-desync=multisplit --dpi-desync-split-pos=1 --dpi-desync-split-seqovl=1"}]}'
-ubus call nfqws-tuner stop
+ubus call nfqws-tuner status
+ubus call nfqws-tuner install_nfqws '{"force":true}'
+ubus call nfqws-tuner watchdog_run
 ubus call nfqws-tuner apply '{"id":"cfg022a78"}'
+ubus call nfqws-tuner stop
 
-/usr/libexec/nfqws-tuner/test.sh "<параметры nfqws>"   # один тест, JSON в stdout
-/usr/libexec/nfqws-tuner/test.sh ""                    # без обхода
-/usr/libexec/nfqws-tuner/batch.sh [файл]               # все строки "имя|параметры", JSON Lines
+/usr/libexec/nfqws-tuner/install-nfqws.sh [--force]
+/usr/libexec/nfqws-tuner/test.sh "<параметры nfqws>"
+NFQT_MODE=fast /usr/libexec/nfqws-tuner/test.sh "<параметры nfqws>"
+/usr/libexec/nfqws-tuner/test.sh ""                # без обхода
+/usr/libexec/nfqws-tuner/batch.sh [файл]           # все строки "имя|параметры", JSON Lines
+logread -e nfqws-watchdog
 ```
 
 ## Структура репозитория
 
 ```
-Makefile                         сборка пакета (luci.mk)
+Makefile                         сборка пакета (luci.mk + postinst автодеплоя)
 htdocs/luci-static/resources/view/nfqws/main.js   интерфейс LuCI
-root/etc/init.d/nfqws            сервис nfqws (procd + nft-таблица inet zapret)
-root/etc/uci-defaults/80_luci-nfqws-tuner          первичный конфиг
-root/usr/libexec/nfqws-tuner/    test.sh (один тест), runner.sh (очередь), batch.sh (CLI)
+root/etc/init.d/nfqws            сервис nfqws (procd + nft inet zapret + dnsmasq QUIC block)
+root/etc/init.d/nfqws-watchdog   сервис автопереключения стратегий (procd)
+root/etc/uci-defaults/80_luci-nfqws-tuner          первичный конфиг и миграция опций
+root/usr/libexec/nfqws-tuner/    test.sh, runner.sh, batch.sh, watchdog.sh, install-nfqws.sh, quic_probe.uc
 root/usr/share/rpcd/ucode/nfqws-tuner.uc           ubus-бэкенд
 root/usr/share/rpcd/acl.d/       права доступа LuCI
 root/usr/share/luci/menu.d/      пункт меню
-root/usr/share/nfqws-tuner/      strategies.txt, fake/*.bin
+root/usr/share/nfqws-tuner/      strategies.txt, fake/*.bin, probes/quic_*.bin
 po/                              переводы (templates/*.pot, ru/*.po)
 dist/nfqws-tuner.ru.lmo          собранный перевод для установки без SDK
 tools/                           install.sh, uninstall.sh, po2lmo.py, i18n-sync.py
@@ -201,10 +199,10 @@ python3 tools/po2lmo.py po/ru/nfqws-tuner.po dist/nfqws-tuner.ru.lmo
 
 ## Решение проблем
 
-- **Пункта меню нет** — Ctrl+F5; `rm -rf /tmp/luci-*cache*; /etc/init.d/rpcd reload`.
-- **nfqws не запущен** — `logread -e nfqws`; проверьте, что бинарник есть и исполняемый.
-- **Всё 5/5, а видео на устройстве не идёт** — значит, трафик устройства не попадает на узел NFQWS: проверьте в панели mihomo, через какую цепочку идут соединения `googlevideo.com` этого клиента, и что QUIC отключён.
-- **«поток» красный, остальное зелёное** — классический троттлинг видео: ищите стратегию, у которой «поток» зелёный.
+- **После обновления виден старый интерфейс / нет пункта меню** — нажмите Ctrl+F5; на роутере выполните `touch /lib/apk/db/installed 2>/dev/null || touch /usr/lib/opkg/status; rm -rf /tmp/luci-*cache*; /etc/init.d/rpcd reload`.
+- **nfqws не установлен или не запущен** — нажмите **«Установить / обновить nfqws»** в LuCI или запустите `/usr/libexec/nfqws-tuner/install-nfqws.sh`; проверьте `logread -e nfqws`.
+- **Всё 7/7 (или 6/6), а видео на устройстве тормозит** — проверьте в панели mihomo, куда идут соединения `googlevideo.com`, `c.youtube.com` и `doubleclick.net`, а также соответствует ли настройка `Disable QUIC` в OpenClash выбранному режиму QUIC в LuCI.
+- **«поток» красный или оранжевый, остальное зелёное** — троттлинг видео: ищите стратегию с зелёным «потоком» или включите watchdog.
 - **«поток» пишет `nourl`** — не удалось получить ссылку на видео (API заблокирован этой стратегией или YouTube поменял ответ для iOS-клиента).
 
 ## Лицензия

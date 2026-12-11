@@ -11,40 +11,88 @@
 # flushes its own chains cannot remove them. "queue flags bypass" means a
 # dead nfqws lets packets through untouched instead of dropping them.
 #
-# Strategy: main.active names the "strategy" section whose args are used for
-# TCP; main.udp_args is appended after --new. Without UCI the defaults below
-# apply. Managed in LuCI: Services -> NFQWS.
+# Incoming SYN-ACK packets of marked connections (ct mark $MARK, reply 1-3)
+# are also queued so --dpi-desync-autottl works accurately.
+#
+# QUIC mode (main.quic_mode):
+#   bypass -- handle UDP 443 via nfqws (--new <udp_args>)
+#   block  -- reject marked UDP 443 + add filter-rr=HTTPS in dnsmasq (all LAN/Wi-Fi clients)
+#   off    -- leave UDP 443 and DNS untouched
 USE_PROCD=1
 START=98
 STOP=11
 
 DEFAULT_TCP="--filter-tcp=443 --dpi-desync=multisplit --dpi-desync-split-pos=1,host+1,midsld --dpi-desync-split-seqovl=1"
-DEFAULT_UDP="--filter-udp=443 --dpi-desync=fake --dpi-desync-repeats=6"
+DEFAULT_UDP="--filter-udp=443 --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic=/usr/share/nfqws-tuner/fake/quic_initial_www_google_com.bin"
 
 load_config() {
 	local active tcp udp
 	MARK=$(uci -q get nfqws.main.mark); MARK=${MARK:-0x4d2}
 	QNUM=$(uci -q get nfqws.main.qnum); QNUM=${QNUM:-200}
 	BIN=$(uci -q get nfqws.main.nfqws_bin); BIN=${BIN:-/usr/bin/nfqws}
+	BE_LIBERAL=$(uci -q get nfqws.main.be_liberal); BE_LIBERAL=${BE_LIBERAL:-1}
 	active=$(uci -q get nfqws.main.active)
 	[ -n "$active" ] && tcp=$(uci -q get "nfqws.$active.args")
 	if uci -q get nfqws.main >/dev/null; then
 		udp=$(uci -q get nfqws.main.udp_args)
+		QUIC_MODE=$(uci -q get nfqws.main.quic_mode)
+		if [ -z "$QUIC_MODE" ]; then
+			[ -n "$udp" ] && QUIC_MODE="bypass" || QUIC_MODE="off"
+		fi
 	else
 		udp=$DEFAULT_UDP
+		QUIC_MODE="bypass"
 	fi
 	ARGS="--qnum=$QNUM --uid=0:0 ${tcp:-$DEFAULT_TCP}"
-	[ -n "$udp" ] && ARGS="$ARGS --new $udp"
+	if [ "$QUIC_MODE" = "bypass" ]; then
+		udp=${udp:-$DEFAULT_UDP}
+		ARGS="$ARGS --new $udp"
+	fi
+}
+
+dnsmasq_quic_sync() {
+	local mode="$1" confdir f changed=0
+	confdir=$(awk -F= '/^conf-dir=/{print $2; exit}' /var/etc/dnsmasq.conf.* 2>/dev/null)
+	[ -n "$confdir" ] || confdir="/etc/dnsmasq.d"
+	f="${confdir}/90-nfqws-no-quic.conf"
+
+	if [ "$mode" = "block" ]; then
+		mkdir -p "$confdir"
+		if ! grep -qx 'filter-rr=HTTPS' "$f" 2>/dev/null; then
+			printf '# Managed by luci-app-nfqws-tuner (quic_mode=block)\nfilter-rr=HTTPS\n' > "$f"
+			changed=1
+		fi
+	else
+		if [ -f "$f" ]; then
+			rm -f "$f"
+			changed=1
+		fi
+	fi
+
+	if [ "$changed" = 1 ] && [ -x /etc/init.d/dnsmasq ]; then
+		/etc/init.d/dnsmasq restart >/dev/null 2>&1 || true
+	fi
 }
 
 rules_add() {
 	nft delete table inet zapret 2>/dev/null
 	nft add table inet zapret
 	nft add chain inet zapret postrouting '{ type filter hook postrouting priority mangle; policy accept; }'
-	nft add rule inet zapret postrouting meta mark $MARK tcp dport 443 \
-		ct original packets 1-8 counter queue flags bypass to $QNUM
-	nft add rule inet zapret postrouting meta mark $MARK udp dport 443 \
-		ct original packets 1-12 counter queue flags bypass to $QNUM
+	nft add chain inet zapret prerouting '{ type filter hook prerouting priority mangle; policy accept; }'
+	nft add rule inet zapret postrouting meta mark "$MARK" tcp dport 443 \
+		ct original packets 1-10 ct mark set "$MARK" counter queue flags bypass to "$QNUM"
+	nft add rule inet zapret prerouting ct mark "$MARK" tcp sport 443 \
+		ct reply packets 1-3 counter queue flags bypass to "$QNUM"
+	case "$QUIC_MODE" in
+		bypass)
+			nft add rule inet zapret postrouting meta mark "$MARK" udp dport 443 \
+				ct original packets 1-12 counter queue flags bypass to "$QNUM"
+			;;
+		block)
+			nft add rule inet zapret postrouting meta mark "$MARK" udp dport 443 \
+				counter reject
+			;;
+	esac
 }
 
 rules_del() {
@@ -55,14 +103,19 @@ start_service() {
 	load_config
 	if [ "$(uci -q get nfqws.main.enabled)" = 0 ]; then
 		rules_del
+		dnsmasq_quic_sync off
 		return 0
 	fi
 	if [ ! -x "$BIN" ]; then
-		logger -t nfqws "$BIN not found -- install nfqws (zapret) first"
+		logger -t nfqws "$BIN not found -- run /usr/libexec/nfqws-tuner/install-nfqws.sh or install from LuCI"
 		rules_del
 		return 1
 	fi
+	if [ "$BE_LIBERAL" = 1 ] && [ -w /proc/sys/net/netfilter/nf_conntrack_tcp_be_liberal ]; then
+		echo 1 > /proc/sys/net/netfilter/nf_conntrack_tcp_be_liberal 2>/dev/null || true
+	fi
 	rules_add
+	dnsmasq_quic_sync "$QUIC_MODE"
 	procd_open_instance nfqws
 	procd_set_param command "$BIN" $ARGS
 	procd_set_param respawn 3600 5 0
@@ -73,6 +126,7 @@ start_service() {
 
 stop_service() {
 	rules_del
+	dnsmasq_quic_sync off
 }
 
 service_triggers() {

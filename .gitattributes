@@ -1,0 +1,4 @@
+# Keep LF line endings: these files run on the router (ash) and CRLF breaks them.
+* text=auto eol=lf
+*.bin binary
+*.lmo binary

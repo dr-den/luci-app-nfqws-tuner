@@ -1,28 +1,59 @@
 #!/bin/sh
-# First-install defaults for luci-app-nfqws-tuner: create /etc/config/nfqws
-# with the bundled strategy list unless a config already exists.
+# First-install & upgrade defaults for luci-app-nfqws-tuner:
+# - Creates /etc/config/nfqws with the bundled strategy list if missing.
+# - Adds watchdog / quic_mode / be_liberal defaults on upgrades without clobbering user settings.
 
-[ -s /etc/config/nfqws ] && exit 0
+if [ ! -s /etc/config/nfqws ]; then
+	touch /etc/config/nfqws
+	uci -q batch <<-EOF
+		set nfqws.main=main
+		set nfqws.main.enabled='1'
+		set nfqws.main.mark='0x4d2'
+		set nfqws.main.qnum='200'
+		set nfqws.main.be_liberal='1'
+		set nfqws.main.quic_mode='bypass'
+		set nfqws.main.udp_args='--filter-udp=443 --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic=/usr/share/nfqws-tuner/fake/quic_initial_www_google_com.bin'
+	EOF
 
-touch /etc/config/nfqws
-uci -q batch <<-EOF
-	set nfqws.main=main
-	set nfqws.main.enabled='1'
-	set nfqws.main.mark='0x4d2'
-	set nfqws.main.qnum='200'
-	set nfqws.main.udp_args='--filter-udp=443 --dpi-desync=fake --dpi-desync-repeats=6'
-EOF
+	first=
+	grep -vE '^[[:space:]]*(#|$)' /usr/share/nfqws-tuner/strategies.txt | {
+		while IFS='|' read -r name args; do
+			sid=$(uci add nfqws strategy)
+			uci set "nfqws.$sid.name=$name"
+			uci set "nfqws.$sid.args=$args"
+			[ -n "$first" ] || { uci set "nfqws.main.active=$sid"; first=1; }
+		done
+		uci commit nfqws
+	}
+fi
 
-first=
-grep -vE '^[[:space:]]*(#|$)' /usr/share/nfqws-tuner/strategies.txt | {
-	while IFS='|' read -r name args; do
-		sid=$(uci add nfqws strategy)
-		uci set "nfqws.$sid.name=$name"
-		uci set "nfqws.$sid.args=$args"
-		[ -n "$first" ] || { uci set "nfqws.main.active=$sid"; first=1; }
-	done
-	uci commit nfqws
-}
+# Upgrade-safe defaults for new options
+[ -n "$(uci -q get nfqws.main.be_liberal)" ] || uci set nfqws.main.be_liberal='1'
+if [ -z "$(uci -q get nfqws.main.quic_mode)" ]; then
+	if [ -n "$(uci -q get nfqws.main.udp_args)" ]; then
+		uci set nfqws.main.quic_mode='bypass'
+	else
+		uci set nfqws.main.quic_mode='off'
+	fi
+fi
+if [ "$(uci -q get nfqws.main.udp_args)" = "--filter-udp=443 --dpi-desync=fake --dpi-desync-repeats=6" ]; then
+	uci set nfqws.main.udp_args='--filter-udp=443 --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic=/usr/share/nfqws-tuner/fake/quic_initial_www_google_com.bin'
+fi
+
+if ! uci -q get nfqws.watchdog >/dev/null; then
+	uci -q batch <<-EOF
+		set nfqws.watchdog=watchdog
+		set nfqws.watchdog.enabled='0'
+		set nfqws.watchdog.interval='180'
+		set nfqws.watchdog.fail_threshold='2'
+		set nfqws.watchdog.retry_delay='15'
+		set nfqws.watchdog.min_speed_kbps='1500'
+		set nfqws.watchdog.max_tls_ms='1200'
+		set nfqws.watchdog.cooldown='600'
+		set nfqws.watchdog.check_stream='1'
+	EOF
+fi
+uci commit nfqws
 
 rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/* 2>/dev/null
 exit 0

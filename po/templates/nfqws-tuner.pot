@@ -2,6 +2,9 @@ msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 
+msgid "QUIC"
+msgstr ""
+
 msgid "stream"
 msgstr ""
 
@@ -9,6 +12,9 @@ msgid "site"
 msgstr ""
 
 msgid "thumbs"
+msgstr ""
+
+msgid "avatars"
 msgstr ""
 
 msgid "API"
@@ -26,31 +32,61 @@ msgstr ""
 msgid "queued"
 msgstr ""
 
-msgid "video stream download speed (2 MB)"
+msgid "slow"
 msgstr ""
 
-msgid "www.youtube.com download speed"
+msgid "score"
 msgstr ""
 
-msgid "built-in default"
+msgid "Installing nfqws…"
 msgstr ""
 
-msgid "nfqws service"
+msgid "nfqws installation finished successfully."
 msgstr ""
 
-msgid "running"
+msgid "nfqws installation failed (exit %d)."
+msgstr ""
+
+msgid "disabled"
 msgstr ""
 
 msgid "not running"
 msgstr ""
 
+msgid "switches: %d"
+msgstr ""
+
+msgid "Watchdog check triggered."
+msgstr ""
+
+msgid "Check now"
+msgstr ""
+
+msgid "built-in default"
+msgstr ""
+
+msgid "nfqws not installed"
+msgstr ""
+
+msgid "Press “Install / Update nfqws” below to deploy automatically."
+msgstr ""
+
+msgid "running"
+msgstr ""
+
+msgid "nfqws service"
+msgstr ""
+
 msgid "Command line"
 msgstr ""
 
-msgid "Packets queued (TCP)"
+msgid "Packets queued"
 msgstr ""
 
 msgid "Video node used by tests"
+msgstr ""
+
+msgid "Watchdog"
 msgstr ""
 
 msgid "Testing"
@@ -65,16 +101,19 @@ msgstr ""
 msgid "idle"
 msgstr ""
 
+msgid "Warning: OpenClash “Disable QUIC” is enabled, so UDP 443 is rejected before reaching nfqws. Either turn off OpenClash Disable QUIC (to use QUIC bypass) or switch QUIC mode below to “Block on router”."
+msgstr ""
+
 msgid "NFQWS strategy tuner"
 msgstr ""
 
-msgid "Each strategy is tested in isolation: a temporary nfqws on its own queue (201) handles only the test curl traffic, live traffic is not touched."
+msgid "Each strategy is tested in isolation: a temporary nfqws on its own queue (201) handles only the test traffic, live traffic is not touched."
 msgstr ""
 
-msgid "Checks: <b>site</b> (www.youtube.com, ~1 MB), <b>thumbs</b> (i.ytimg.com), <b>API</b> (youtubei.googleapis.com, needed for playback URLs), <b>video node</b> (TLS to the googlevideo.com node assigned to your ISP) and <b>stream</b>, a real 2 MB video download that catches DPI which lets the connection through but throttles the data."
+msgid "Checks: <b>site</b> (www.youtube.com, 2 IPs), <b>thumbs</b> (i.ytimg.com), <b>avatars</b> (yt3.ggpht.com, 2 IPs), <b>API</b> (youtubei.googleapis.com, 2 IPs), <b>video node</b>, <b>stream</b> (2 MB video) and optional <b>QUIC</b>."
 msgstr ""
 
-msgid "Press “Apply” to make a strategy live: nfqws restarts with it."
+msgid "Amber badges mark probes that passed but exceeded TLS or speed thresholds."
 msgstr ""
 
 msgid "Status"
@@ -95,16 +134,46 @@ msgstr ""
 msgid "Test without bypass"
 msgstr ""
 
+msgid "Download and install or update nfqws binary from bol-van/zapret releases and install missing OpenWrt packages"
+msgstr ""
+
+msgid "nfqws installer started…"
+msgstr ""
+
+msgid "Install / Update nfqws"
+msgstr ""
+
 msgid "Enabled"
 msgstr ""
 
 msgid "When disabled, nfqws is not started and marked packets pass unmodified."
 msgstr ""
 
+msgid "QUIC (UDP 443) mode"
+msgstr ""
+
+msgid "Switchable per ISP without touching Wi-Fi clients: “Bypass via nfqws” uses UDP desync; “Block on router” strips DNS HTTPS/h3 records in dnsmasq and rejects marked UDP 443; “Off” leaves UDP untouched."
+msgstr ""
+
+msgid "Bypass via nfqws"
+msgstr ""
+
+msgid "Block on router (dnsmasq HTTPS filter + reject)"
+msgstr ""
+
+msgid "Off (TCP only)"
+msgstr ""
+
 msgid "QUIC (UDP) parameters"
 msgstr ""
 
-msgid "Appended after <code>--new</code>. Empty: UDP is not handled. Not covered by the tests."
+msgid "Appended after <code>--new</code> when QUIC mode is “Bypass via nfqws”. Covered by the QUIC probe in tests."
+msgstr ""
+
+msgid "Conntrack TCP liberal mode"
+msgstr ""
+
+msgid "Sets nf_conntrack_tcp_be_liberal=1 so fw4 does not drop fake/badseq/seqovl packets as invalid."
 msgstr ""
 
 msgid "Packet mark"
@@ -114,6 +183,60 @@ msgid "Packets with this fwmark are queued to nfqws (e.g. the routing-mark of a 
 msgstr ""
 
 msgid "NFQUEUE number"
+msgstr ""
+
+msgid "Custom zapret tarball URL"
+msgstr ""
+
+msgid "Optional mirror URL to zapret-*-openwrt-embedded.tar.gz for the installer. Leave empty for GitHub Releases."
+msgstr ""
+
+msgid "Auto-failover (Watchdog)"
+msgstr ""
+
+msgid "Enable watchdog"
+msgstr ""
+
+msgid "Periodically checks the active strategy and automatically switches to a working one after consecutive failures (with WAN sanity check)."
+msgstr ""
+
+msgid "Check interval (s)"
+msgstr ""
+
+msgid "Failures before switch (hysteresis)"
+msgstr ""
+
+msgid "Number of consecutive failed/slow checks required before switching strategy."
+msgstr ""
+
+msgid "Retry delay (s)"
+msgstr ""
+
+msgid "Short pause before re-checking when the first failure is detected."
+msgstr ""
+
+msgid "Minimum stream speed (KB/s)"
+msgstr ""
+
+msgid "Video streams slower than this threshold are marked slow/degraded."
+msgstr ""
+
+msgid "Maximum TLS handshake (ms)"
+msgstr ""
+
+msgid "Handshakes slower than this threshold are marked slow/degraded."
+msgstr ""
+
+msgid "Switch cooldown (s)"
+msgstr ""
+
+msgid "Minimum wait time between automatic strategy switches."
+msgstr ""
+
+msgid "Include 1 MB video stream check"
+msgstr ""
+
+msgid "Catches DPI that passes TLS but throttles video streams. Disable for ultra-light checks."
 msgstr ""
 
 msgid "Import list"

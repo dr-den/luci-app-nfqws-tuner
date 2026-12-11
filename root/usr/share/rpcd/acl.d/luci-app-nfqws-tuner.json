@@ -6,7 +6,7 @@
 			"uci": [ "nfqws" ]
 		},
 		"write": {
-			"ubus": { "nfqws-tuner": [ "test", "stop", "clear", "apply" ] },
+			"ubus": { "nfqws-tuner": [ "test", "stop", "clear", "apply", "install_nfqws", "watchdog_run" ] },
 			"uci": [ "nfqws" ]
 		}
 	}

@@ -4,6 +4,9 @@ msgstr ""
 "Language: ru\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+msgid "QUIC"
+msgstr "QUIC"
+
 msgid "stream"
 msgstr "поток"
 
@@ -12,6 +15,9 @@ msgstr "сайт"
 
 msgid "thumbs"
 msgstr "превью"
+
+msgid "avatars"
+msgstr "аватары"
 
 msgid "API"
 msgstr "API"
@@ -28,32 +34,62 @@ msgstr "тестируется…"
 msgid "queued"
 msgstr "в очереди"
 
-msgid "video stream download speed (2 MB)"
-msgstr "скорость видеопотока (2 МБ)"
+msgid "slow"
+msgstr "медленно"
 
-msgid "www.youtube.com download speed"
-msgstr "скорость загрузки www.youtube.com"
+msgid "score"
+msgstr "рейтинг"
 
-msgid "built-in default"
-msgstr "встроенная по умолчанию"
+msgid "Installing nfqws…"
+msgstr "Установка nfqws…"
 
-msgid "nfqws service"
-msgstr "Сервис nfqws"
+msgid "nfqws installation finished successfully."
+msgstr "Установка nfqws успешно завершена."
 
-msgid "running"
-msgstr "работает"
+msgid "nfqws installation failed (exit %d)."
+msgstr "Ошибка установки nfqws (код %d)."
+
+msgid "disabled"
+msgstr "выключен"
 
 msgid "not running"
 msgstr "не запущен"
 
+msgid "switches: %d"
+msgstr "переключений: %d"
+
+msgid "Watchdog check triggered."
+msgstr "Проверка watchdog запущена."
+
+msgid "Check now"
+msgstr "Проверить сейчас"
+
+msgid "built-in default"
+msgstr "встроенная по умолчанию"
+
+msgid "nfqws not installed"
+msgstr "nfqws не установлен"
+
+msgid "Press “Install / Update nfqws” below to deploy automatically."
+msgstr "Нажмите «Установить / обновить nfqws» ниже для автоматического развёртывания."
+
+msgid "running"
+msgstr "работает"
+
+msgid "nfqws service"
+msgstr "Сервис nfqws"
+
 msgid "Command line"
 msgstr "Командная строка"
 
-msgid "Packets queued (TCP)"
-msgstr "Пакетов в очередь (TCP)"
+msgid "Packets queued"
+msgstr "Пакетов в очередь"
 
 msgid "Video node used by tests"
 msgstr "Видео-узел для теста"
+
+msgid "Watchdog"
+msgstr "Watchdog (автоподбор)"
 
 msgid "Testing"
 msgstr "Тестирование"
@@ -67,17 +103,20 @@ msgstr "осталось: %d"
 msgid "idle"
 msgstr "не идёт"
 
+msgid "Warning: OpenClash “Disable QUIC” is enabled, so UDP 443 is rejected before reaching nfqws. Either turn off OpenClash Disable QUIC (to use QUIC bypass) or switch QUIC mode below to “Block on router”."
+msgstr "Внимание: в OpenClash включён «Disable QUIC», поэтому UDP 443 отбрасывается до попадания в nfqws. Либо выключите Disable QUIC в OpenClash (для обхода QUIC), либо переключите режим QUIC ниже на «Блокировать на роутере»."
+
 msgid "NFQWS strategy tuner"
 msgstr "NFQWS — подбор стратегии обхода DPI"
 
-msgid "Each strategy is tested in isolation: a temporary nfqws on its own queue (201) handles only the test curl traffic, live traffic is not touched."
-msgstr "Каждая стратегия проверяется изолированно: временный nfqws на отдельной очереди (201) обрабатывает только трафик тестового curl, рабочий трафик не затрагивается."
+msgid "Each strategy is tested in isolation: a temporary nfqws on its own queue (201) handles only the test traffic, live traffic is not touched."
+msgstr "Каждая стратегия проверяется изолированно: временный nfqws на отдельной очереди (201) обрабатывает только тестовый трафик, рабочий трафик не затрагивается."
 
-msgid "Checks: <b>site</b> (www.youtube.com, ~1 MB), <b>thumbs</b> (i.ytimg.com), <b>API</b> (youtubei.googleapis.com, needed for playback URLs), <b>video node</b> (TLS to the googlevideo.com node assigned to your ISP) and <b>stream</b>, a real 2 MB video download that catches DPI which lets the connection through but throttles the data."
-msgstr "Проверяются: <b>сайт</b> (www.youtube.com, ~1 МБ), <b>превью</b> (i.ytimg.com), <b>API</b> (youtubei.googleapis.com — без него не получить ссылки на видео), <b>видео-узел</b> (TLS к узлу googlevideo.com, назначенному вашему провайдеру) и <b>поток</b> — реальная загрузка 2 МБ видео, которая ловит DPI, пропускающий соединение, но душащий данные."
+msgid "Checks: <b>site</b> (www.youtube.com, 2 IPs), <b>thumbs</b> (i.ytimg.com), <b>avatars</b> (yt3.ggpht.com, 2 IPs), <b>API</b> (youtubei.googleapis.com, 2 IPs), <b>video node</b>, <b>stream</b> (2 MB video) and optional <b>QUIC</b>."
+msgstr "Проверяются: <b>сайт</b> (www.youtube.com, 2 IP), <b>превью</b> (i.ytimg.com), <b>аватары</b> (yt3.ggpht.com, 2 IP), <b>API</b> (youtubei.googleapis.com, 2 IP), <b>видео-узел</b>, <b>поток</b> (2 МБ видео) и опционально <b>QUIC</b>."
 
-msgid "Press “Apply” to make a strategy live: nfqws restarts with it."
-msgstr "Нажмите «Применить», чтобы сделать стратегию рабочей — nfqws перезапустится с ней."
+msgid "Amber badges mark probes that passed but exceeded TLS or speed thresholds."
+msgstr "Оранжевым отмечены проверки, которые прошли, но превысили порог TLS или ниже минимальной скорости."
 
 msgid "Status"
 msgstr "Состояние"
@@ -97,17 +136,47 @@ msgstr "Проверка без обхода — показывает, что и
 msgid "Test without bypass"
 msgstr "Тест без обхода"
 
+msgid "Download and install or update nfqws binary from bol-van/zapret releases and install missing OpenWrt packages"
+msgstr "Скачать и установить или обновить бинарник nfqws из релизов bol-van/zapret и доустановить недостающие пакеты OpenWrt"
+
+msgid "nfqws installer started…"
+msgstr "Установщик nfqws запущен…"
+
+msgid "Install / Update nfqws"
+msgstr "Установить / обновить nfqws"
+
 msgid "Enabled"
 msgstr "Включено"
 
 msgid "When disabled, nfqws is not started and marked packets pass unmodified."
 msgstr "Если выключить — nfqws не запускается, помеченные пакеты идут без обработки."
 
+msgid "QUIC (UDP 443) mode"
+msgstr "Режим QUIC (UDP 443)"
+
+msgid "Switchable per ISP without touching Wi-Fi clients: “Bypass via nfqws” uses UDP desync; “Block on router” strips DNS HTTPS/h3 records in dnsmasq and rejects marked UDP 443; “Off” leaves UDP untouched."
+msgstr "Переключается под провайдера без настроек на Wi-Fi клиентах: «Обход через nfqws» применяет UDP-обход; «Блокировать на роутере» вырезает DNS-записи HTTPS/h3 в dnsmasq и отклоняет помеченный UDP 443; «Выкл» не трогает UDP."
+
+msgid "Bypass via nfqws"
+msgstr "Обход через nfqws"
+
+msgid "Block on router (dnsmasq HTTPS filter + reject)"
+msgstr "Блокировать на роутере (фильтр HTTPS в dnsmasq + reject)"
+
+msgid "Off (TCP only)"
+msgstr "Выкл (только TCP)"
+
 msgid "QUIC (UDP) parameters"
 msgstr "Параметры для QUIC (UDP)"
 
-msgid "Appended after <code>--new</code>. Empty: UDP is not handled. Not covered by the tests."
-msgstr "Добавляются после <code>--new</code>. Пусто — UDP не обрабатывается. Тестом не проверяются."
+msgid "Appended after <code>--new</code> when QUIC mode is “Bypass via nfqws”. Covered by the QUIC probe in tests."
+msgstr "Добавляются после <code>--new</code> в режиме «Обход через nfqws». Проверяются QUIC-пробой в тестах."
+
+msgid "Conntrack TCP liberal mode"
+msgstr "Либеральный режим conntrack TCP"
+
+msgid "Sets nf_conntrack_tcp_be_liberal=1 so fw4 does not drop fake/badseq/seqovl packets as invalid."
+msgstr "Включает nf_conntrack_tcp_be_liberal=1, чтобы fw4 не отбрасывал пакеты fake/badseq/seqovl как invalid."
 
 msgid "Packet mark"
 msgstr "Метка пакетов"
@@ -117,6 +186,60 @@ msgstr "Пакеты с этой fwmark отправляются в nfqws (на�
 
 msgid "NFQUEUE number"
 msgstr "Номер NFQUEUE"
+
+msgid "Custom zapret tarball URL"
+msgstr "Свой URL архива zapret"
+
+msgid "Optional mirror URL to zapret-*-openwrt-embedded.tar.gz for the installer. Leave empty for GitHub Releases."
+msgstr "Необязательная ссылка-зеркало на zapret-*-openwrt-embedded.tar.gz для установщика. Если пусто — скачивается с GitHub Releases."
+
+msgid "Auto-failover (Watchdog)"
+msgstr "Автопереключение (Watchdog)"
+
+msgid "Enable watchdog"
+msgstr "Включить watchdog"
+
+msgid "Periodically checks the active strategy and automatically switches to a working one after consecutive failures (with WAN sanity check)."
+msgstr "Периодически проверяет активную стратегию и автоматически переключается на рабочую после серии провалов (с проверкой доступности WAN)."
+
+msgid "Check interval (s)"
+msgstr "Интервал проверки (с)"
+
+msgid "Failures before switch (hysteresis)"
+msgstr "Провалов до переключения (гистерезис)"
+
+msgid "Number of consecutive failed/slow checks required before switching strategy."
+msgstr "Сколько подряд провальных/медленных проверок нужно для смены стратегии."
+
+msgid "Retry delay (s)"
+msgstr "Пауза перед повтором (с)"
+
+msgid "Short pause before re-checking when the first failure is detected."
+msgstr "Короткая пауза перед повторной проверкой после первого сбоя."
+
+msgid "Minimum stream speed (KB/s)"
+msgstr "Мин. скорость потока (КБ/с)"
+
+msgid "Video streams slower than this threshold are marked slow/degraded."
+msgstr "Видеопоток медленнее этого порога считается деградировавшим."
+
+msgid "Maximum TLS handshake (ms)"
+msgstr "Макс. время TLS (мс)"
+
+msgid "Handshakes slower than this threshold are marked slow/degraded."
+msgstr "TLS-рукопожатие дольше этого порога считается медленным."
+
+msgid "Switch cooldown (s)"
+msgstr "Пауза после переключения (с)"
+
+msgid "Minimum wait time between automatic strategy switches."
+msgstr "Минимальный интервал между автоматическими сменами стратегии."
+
+msgid "Include 1 MB video stream check"
+msgstr "Проверять видеопоток (1 МБ)"
+
+msgid "Catches DPI that passes TLS but throttles video streams. Disable for ultra-light checks."
+msgstr "Ловит DPI, пропускающий TLS, но душащий видеопоток. Можно выключить для максимально лёгкой проверки."
 
 msgid "Import list"
 msgstr "Импорт списка"
