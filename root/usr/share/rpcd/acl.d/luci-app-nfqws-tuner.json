@@ -1,0 +1,13 @@
+{
+	"luci-app-nfqws-tuner": {
+		"description": "Grant access to NFQWS strategy tuner",
+		"read": {
+			"ubus": { "nfqws-tuner": [ "status" ] },
+			"uci": [ "nfqws" ]
+		},
+		"write": {
+			"ubus": { "nfqws-tuner": [ "test", "stop", "clear", "apply" ] },
+			"uci": [ "nfqws" ]
+		}
+	}
+}

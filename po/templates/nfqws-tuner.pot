@@ -1,0 +1,166 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "stream"
+msgstr ""
+
+msgid "site"
+msgstr ""
+
+msgid "thumbs"
+msgstr ""
+
+msgid "API"
+msgstr ""
+
+msgid "video node"
+msgstr ""
+
+msgid "Active strategy"
+msgstr ""
+
+msgid "testing…"
+msgstr ""
+
+msgid "queued"
+msgstr ""
+
+msgid "video stream download speed (2 MB)"
+msgstr ""
+
+msgid "www.youtube.com download speed"
+msgstr ""
+
+msgid "built-in default"
+msgstr ""
+
+msgid "nfqws service"
+msgstr ""
+
+msgid "running"
+msgstr ""
+
+msgid "not running"
+msgstr ""
+
+msgid "Command line"
+msgstr ""
+
+msgid "Packets queued (TCP)"
+msgstr ""
+
+msgid "Video node used by tests"
+msgstr ""
+
+msgid "Testing"
+msgstr ""
+
+msgid "in progress…"
+msgstr ""
+
+msgid "left: %d"
+msgstr ""
+
+msgid "idle"
+msgstr ""
+
+msgid "NFQWS strategy tuner"
+msgstr ""
+
+msgid "Each strategy is tested in isolation: a temporary nfqws on its own queue (201) handles only the test curl traffic, live traffic is not touched."
+msgstr ""
+
+msgid "Checks: <b>site</b> (www.youtube.com, ~1 MB), <b>thumbs</b> (i.ytimg.com), <b>API</b> (youtubei.googleapis.com, needed for playback URLs), <b>video node</b> (TLS to the googlevideo.com node assigned to your ISP) and <b>stream</b>, a real 2 MB video download that catches DPI which lets the connection through but throttles the data."
+msgstr ""
+
+msgid "Press “Apply” to make a strategy live: nfqws restarts with it."
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Test all"
+msgstr ""
+
+msgid "Stop"
+msgstr ""
+
+msgid "Clear results"
+msgstr ""
+
+msgid "Run the checks without any bypass to see what is blocked"
+msgstr ""
+
+msgid "Test without bypass"
+msgstr ""
+
+msgid "Enabled"
+msgstr ""
+
+msgid "When disabled, nfqws is not started and marked packets pass unmodified."
+msgstr ""
+
+msgid "QUIC (UDP) parameters"
+msgstr ""
+
+msgid "Appended after <code>--new</code>. Empty: UDP is not handled. Not covered by the tests."
+msgstr ""
+
+msgid "Packet mark"
+msgstr ""
+
+msgid "Packets with this fwmark are queued to nfqws (e.g. the routing-mark of a mihomo/sing-box outbound)."
+msgstr ""
+
+msgid "NFQUEUE number"
+msgstr ""
+
+msgid "Import list"
+msgstr ""
+
+msgid "One strategy per line: “name|parameters” or just nfqws parameters."
+msgstr ""
+
+msgid "Strategies added: %d. Do not forget “Save & Apply” at the bottom of the page."
+msgstr ""
+
+msgid "Add to list"
+msgstr ""
+
+msgid "Strategies"
+msgstr ""
+
+msgid "Strategy"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "nfqws parameters"
+msgstr ""
+
+msgid "Without --qnum and --uid. Fake payloads: /usr/share/nfqws-tuner/fake/"
+msgstr ""
+
+msgid "Result"
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "Make this the live strategy and restart nfqws"
+msgstr ""
+
+msgid "There are unsaved changes. Press “Save & Apply” first."
+msgstr ""
+
+msgid "Strategy applied, nfqws restarted."
+msgstr ""
+
+msgid "Apply"
+msgstr ""
+
+msgid "Test"
+msgstr ""
+

@@ -1,0 +1,168 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "stream"
+msgstr "поток"
+
+msgid "site"
+msgstr "сайт"
+
+msgid "thumbs"
+msgstr "превью"
+
+msgid "API"
+msgstr "API"
+
+msgid "video node"
+msgstr "видео-узел"
+
+msgid "Active strategy"
+msgstr "Активная стратегия"
+
+msgid "testing…"
+msgstr "тестируется…"
+
+msgid "queued"
+msgstr "в очереди"
+
+msgid "video stream download speed (2 MB)"
+msgstr "скорость видеопотока (2 МБ)"
+
+msgid "www.youtube.com download speed"
+msgstr "скорость загрузки www.youtube.com"
+
+msgid "built-in default"
+msgstr "встроенная по умолчанию"
+
+msgid "nfqws service"
+msgstr "Сервис nfqws"
+
+msgid "running"
+msgstr "работает"
+
+msgid "not running"
+msgstr "не запущен"
+
+msgid "Command line"
+msgstr "Командная строка"
+
+msgid "Packets queued (TCP)"
+msgstr "Пакетов в очередь (TCP)"
+
+msgid "Video node used by tests"
+msgstr "Видео-узел для теста"
+
+msgid "Testing"
+msgstr "Тестирование"
+
+msgid "in progress…"
+msgstr "идёт…"
+
+msgid "left: %d"
+msgstr "осталось: %d"
+
+msgid "idle"
+msgstr "не идёт"
+
+msgid "NFQWS strategy tuner"
+msgstr "NFQWS — подбор стратегии обхода DPI"
+
+msgid "Each strategy is tested in isolation: a temporary nfqws on its own queue (201) handles only the test curl traffic, live traffic is not touched."
+msgstr "Каждая стратегия проверяется изолированно: временный nfqws на отдельной очереди (201) обрабатывает только трафик тестового curl, рабочий трафик не затрагивается."
+
+msgid "Checks: <b>site</b> (www.youtube.com, ~1 MB), <b>thumbs</b> (i.ytimg.com), <b>API</b> (youtubei.googleapis.com, needed for playback URLs), <b>video node</b> (TLS to the googlevideo.com node assigned to your ISP) and <b>stream</b>, a real 2 MB video download that catches DPI which lets the connection through but throttles the data."
+msgstr "Проверяются: <b>сайт</b> (www.youtube.com, ~1 МБ), <b>превью</b> (i.ytimg.com), <b>API</b> (youtubei.googleapis.com — без него не получить ссылки на видео), <b>видео-узел</b> (TLS к узлу googlevideo.com, назначенному вашему провайдеру) и <b>поток</b> — реальная загрузка 2 МБ видео, которая ловит DPI, пропускающий соединение, но душащий данные."
+
+msgid "Press “Apply” to make a strategy live: nfqws restarts with it."
+msgstr "Нажмите «Применить», чтобы сделать стратегию рабочей — nfqws перезапустится с ней."
+
+msgid "Status"
+msgstr "Состояние"
+
+msgid "Test all"
+msgstr "Тестировать все"
+
+msgid "Stop"
+msgstr "Остановить"
+
+msgid "Clear results"
+msgstr "Очистить результаты"
+
+msgid "Run the checks without any bypass to see what is blocked"
+msgstr "Проверка без обхода — показывает, что именно блокируется"
+
+msgid "Test without bypass"
+msgstr "Тест без обхода"
+
+msgid "Enabled"
+msgstr "Включено"
+
+msgid "When disabled, nfqws is not started and marked packets pass unmodified."
+msgstr "Если выключить — nfqws не запускается, помеченные пакеты идут без обработки."
+
+msgid "QUIC (UDP) parameters"
+msgstr "Параметры для QUIC (UDP)"
+
+msgid "Appended after <code>--new</code>. Empty: UDP is not handled. Not covered by the tests."
+msgstr "Добавляются после <code>--new</code>. Пусто — UDP не обрабатывается. Тестом не проверяются."
+
+msgid "Packet mark"
+msgstr "Метка пакетов"
+
+msgid "Packets with this fwmark are queued to nfqws (e.g. the routing-mark of a mihomo/sing-box outbound)."
+msgstr "Пакеты с этой fwmark отправляются в nfqws (например, routing-mark outbound’а в mihomo/sing-box)."
+
+msgid "NFQUEUE number"
+msgstr "Номер NFQUEUE"
+
+msgid "Import list"
+msgstr "Импорт списка"
+
+msgid "One strategy per line: “name|parameters” or just nfqws parameters."
+msgstr "По одной стратегии на строку: «название|параметры» или просто параметры nfqws."
+
+msgid "Strategies added: %d. Do not forget “Save & Apply” at the bottom of the page."
+msgstr "Добавлено стратегий: %d. Не забудьте «Сохранить и применить» внизу страницы."
+
+msgid "Add to list"
+msgstr "Добавить в список"
+
+msgid "Strategies"
+msgstr "Стратегии"
+
+msgid "Strategy"
+msgstr "Стратегия"
+
+msgid "Name"
+msgstr "Название"
+
+msgid "nfqws parameters"
+msgstr "Параметры nfqws"
+
+msgid "Without --qnum and --uid. Fake payloads: /usr/share/nfqws-tuner/fake/"
+msgstr "Без --qnum и --uid. Фейковые пакеты: /usr/share/nfqws-tuner/fake/"
+
+msgid "Result"
+msgstr "Результат"
+
+msgid "Edit"
+msgstr "Изменить"
+
+msgid "Make this the live strategy and restart nfqws"
+msgstr "Сделать рабочей стратегией и перезапустить nfqws"
+
+msgid "There are unsaved changes. Press “Save & Apply” first."
+msgstr "Есть несохранённые изменения — сначала нажмите «Сохранить и применить»."
+
+msgid "Strategy applied, nfqws restarted."
+msgstr "Стратегия применена, nfqws перезапущен."
+
+msgid "Apply"
+msgstr "Применить"
+
+msgid "Test"
+msgstr "Тест"
+

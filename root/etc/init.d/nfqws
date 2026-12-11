@@ -1,0 +1,80 @@
+#!/bin/sh /etc/rc.common
+# nfqws service for luci-app-nfqws-tuner.
+#
+# Design: nfqws does not intercept everything. Only packets carrying a
+# firewall mark (main.mark, default 0x4d2) are queued to it. Give that mark
+# to whatever should be bypassed -- typically a "direct" outbound with
+# routing-mark in mihomo/OpenClash or sing-box -- so the bypass stays a
+# selectable, health-checked node next to your VPN nodes.
+#
+# Rules live in their own nft table "inet zapret", so a proxy restart that
+# flushes its own chains cannot remove them. "queue flags bypass" means a
+# dead nfqws lets packets through untouched instead of dropping them.
+#
+# Strategy: main.active names the "strategy" section whose args are used for
+# TCP; main.udp_args is appended after --new. Without UCI the defaults below
+# apply. Managed in LuCI: Services -> NFQWS.
+USE_PROCD=1
+START=98
+STOP=11
+
+DEFAULT_TCP="--filter-tcp=443 --dpi-desync=multisplit --dpi-desync-split-pos=1,host+1,midsld --dpi-desync-split-seqovl=1"
+DEFAULT_UDP="--filter-udp=443 --dpi-desync=fake --dpi-desync-repeats=6"
+
+load_config() {
+	local active tcp udp
+	MARK=$(uci -q get nfqws.main.mark); MARK=${MARK:-0x4d2}
+	QNUM=$(uci -q get nfqws.main.qnum); QNUM=${QNUM:-200}
+	BIN=$(uci -q get nfqws.main.nfqws_bin); BIN=${BIN:-/usr/bin/nfqws}
+	active=$(uci -q get nfqws.main.active)
+	[ -n "$active" ] && tcp=$(uci -q get "nfqws.$active.args")
+	if uci -q get nfqws.main >/dev/null; then
+		udp=$(uci -q get nfqws.main.udp_args)
+	else
+		udp=$DEFAULT_UDP
+	fi
+	ARGS="--qnum=$QNUM --uid=0:0 ${tcp:-$DEFAULT_TCP}"
+	[ -n "$udp" ] && ARGS="$ARGS --new $udp"
+}
+
+rules_add() {
+	nft delete table inet zapret 2>/dev/null
+	nft add table inet zapret
+	nft add chain inet zapret postrouting '{ type filter hook postrouting priority mangle; policy accept; }'
+	nft add rule inet zapret postrouting meta mark $MARK tcp dport 443 \
+		ct original packets 1-8 counter queue flags bypass to $QNUM
+	nft add rule inet zapret postrouting meta mark $MARK udp dport 443 \
+		ct original packets 1-12 counter queue flags bypass to $QNUM
+}
+
+rules_del() {
+	nft delete table inet zapret 2>/dev/null
+}
+
+start_service() {
+	load_config
+	if [ "$(uci -q get nfqws.main.enabled)" = 0 ]; then
+		rules_del
+		return 0
+	fi
+	if [ ! -x "$BIN" ]; then
+		logger -t nfqws "$BIN not found -- install nfqws (zapret) first"
+		rules_del
+		return 1
+	fi
+	rules_add
+	procd_open_instance nfqws
+	procd_set_param command "$BIN" $ARGS
+	procd_set_param respawn 3600 5 0
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+}
+
+stop_service() {
+	rules_del
+}
+
+service_triggers() {
+	procd_add_reload_trigger nfqws
+}

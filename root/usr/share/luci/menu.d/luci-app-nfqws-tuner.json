@@ -1,0 +1,13 @@
+{
+	"admin/services/nfqws": {
+		"title": "NFQWS",
+		"order": 60,
+		"action": {
+			"type": "view",
+			"path": "nfqws/main"
+		},
+		"depends": {
+			"acl": [ "luci-app-nfqws-tuner" ]
+		}
+	}
+}
