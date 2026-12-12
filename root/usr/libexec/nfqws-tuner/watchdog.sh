@@ -9,6 +9,7 @@ mkdir -p "$D/res"
 
 FAIL_STREAK=0
 LAST_SWITCH=0
+LAST_SEARCH=0
 SWITCHES=0
 SLEEP_PID=""
 
@@ -64,7 +65,7 @@ manual_test_running() {
 }
 
 list_strategies() {
-	uci show nfqws 2>/dev/null | sed -nE 's/^nfqws\.([A-Za-z0-9_]+)=strategy$/\1/p'
+	uci -X show nfqws 2>/dev/null | sed -nE 's/^nfqws\.([A-Za-z0-9_]+)=strategy$/\1/p'
 }
 
 # Build candidate list: previously high-scoring strategies first, then remaining in UCI order.
@@ -159,6 +160,7 @@ while true; do
 	ok=$(num "$(printf '%s' "$out" | jsonfilter -e '@.ok' 2>/dev/null)" 0)
 	tot=$(num "$(printf '%s' "$out" | jsonfilter -e '@.total' 2>/dev/null)" 0)
 	sc=$(num "$(printf '%s' "$out" | jsonfilter -e '@.slow_count' 2>/dev/null)" 0)
+	ipb=$(num "$(printf '%s' "$out" | jsonfilter -e '@.ip_blocked_count' 2>/dev/null)" 0)
 	tls=$(num "$(printf '%s' "$out" | jsonfilter -e '@.avg_tls' 2>/dev/null)" 0)
 	spd=$(num "$(printf '%s' "$out" | jsonfilter -e '@.stream_speed' 2>/dev/null)" 0)
 	cur_score=$(num "$(printf '%s' "$out" | jsonfilter -e '@.score' 2>/dev/null)" 0)
@@ -172,13 +174,18 @@ while true; do
 
 	if [ "$healthy" = "true" ]; then
 		FAIL_STREAK=0
-		write_state "ok" "$ACTIVE" "$ok" "$tot" "$sc" "$tls" "$spd" "healthy ($ok/$tot, TLS ${tls}ms)"
+		LAST_SEARCH=0
+		if [ "$ipb" -gt 0 ]; then
+			write_state "ok" "$ACTIVE" "$ok" "$tot" "$sc" "$tls" "$spd" "healthy ($ok/$tot, $ipb IP-blocked, TLS ${tls}ms)"
+		else
+			write_state "ok" "$ACTIVE" "$ok" "$tot" "$sc" "$tls" "$spd" "healthy ($ok/$tot, TLS ${tls}ms)"
+		fi
 		sleep_interruptible "$INTERVAL"
 		continue
 	fi
 
 	FAIL_STREAK=$((FAIL_STREAK + 1))
-	reason="degraded ($ok/$tot, slow=$sc, TLS ${tls}ms, speed=$((spd/1024))KB/s)"
+	reason="degraded ($ok/$tot, slow=$sc, ip_block=$ipb, TLS ${tls}ms, speed=$((spd/1024))KB/s)"
 	logger -t nfqws-watchdog "active strategy $ACTIVE ($ACTIVE_NAME) $reason [streak $FAIL_STREAK/$FAIL_THRESH]"
 
 	if [ "$FAIL_STREAK" -lt "$FAIL_THRESH" ]; then
@@ -187,11 +194,17 @@ while true; do
 		continue
 	fi
 
-	# Hysteresis threshold reached: verify cooldown
+	# Hysteresis threshold reached: verify switch and failed-search cooldowns
 	now=$(date +%s)
 	if [ "$LAST_SWITCH" -gt 0 ] && [ $((now - LAST_SWITCH)) -lt "$COOLDOWN" ]; then
 		rem=$((COOLDOWN - (now - LAST_SWITCH)))
 		write_state "cooldown" "$ACTIVE" "$ok" "$tot" "$sc" "$tls" "$spd" "$reason; cooldown ${rem}s left"
+		sleep_interruptible "$INTERVAL"
+		continue
+	fi
+	if [ "$LAST_SEARCH" -gt 0 ] && [ $((now - LAST_SEARCH)) -lt "$COOLDOWN" ]; then
+		rem=$((COOLDOWN - (now - LAST_SEARCH)))
+		write_state "cooldown" "$ACTIVE" "$ok" "$tot" "$sc" "$tls" "$spd" "$reason; next search in ${rem}s"
 		sleep_interruptible "$INTERVAL"
 		continue
 	fi
@@ -211,7 +224,8 @@ while true; do
 	CHOSEN_TLS=0
 	CHOSEN_SPD=0
 	FALLBACK_ID=""
-	FALLBACK_SCORE=$cur_score
+	FALLBACK_OK=$ok
+	FALLBACK_SCORE=$((cur_score + 50))
 	FALLBACK_TLS=0
 	FALLBACK_SPD=0
 
@@ -228,6 +242,7 @@ while true; do
 
 		c_ok=$(num "$(printf '%s' "$cout" | jsonfilter -e '@.ok' 2>/dev/null)" 0)
 		c_tot=$(num "$(printf '%s' "$cout" | jsonfilter -e '@.total' 2>/dev/null)" 0)
+		c_ipb=$(num "$(printf '%s' "$cout" | jsonfilter -e '@.ip_blocked_count' 2>/dev/null)" 0)
 		c_tls=$(num "$(printf '%s' "$cout" | jsonfilter -e '@.avg_tls' 2>/dev/null)" 0)
 		c_spd=$(num "$(printf '%s' "$cout" | jsonfilter -e '@.stream_speed' 2>/dev/null)" 0)
 		c_score=$(num "$(printf '%s' "$cout" | jsonfilter -e '@.score' 2>/dev/null)" 0)
@@ -239,9 +254,10 @@ while true; do
 			CHOSEN_SPD="$c_spd"
 			break
 		fi
-		# Track best full-pass candidate even if slightly below speed/TLS ideal
-		if [ "$c_ok" = "$c_tot" ] && [ "$c_tot" -gt 0 ] && [ "$c_score" -gt "$FALLBACK_SCORE" ]; then
+		# Track clearly better fallback candidate (more passing endpoints, or all non-IP-blocked pass with higher score)
+		if [ "$c_ok" -gt "$FALLBACK_OK" ] || { [ $((c_ok + c_ipb)) -ge "$c_tot" ] && [ "$c_tot" -gt 0 ] && [ "$c_score" -gt "$FALLBACK_SCORE" ]; }; then
 			FALLBACK_ID="$sid"
+			FALLBACK_OK="$c_ok"
 			FALLBACK_SCORE="$c_score"
 			FALLBACK_TLS="$c_tls"
 			FALLBACK_SPD="$c_spd"
@@ -261,12 +277,14 @@ while true; do
 		/etc/init.d/nfqws restart >/dev/null 2>&1
 		FAIL_STREAK=0
 		LAST_SWITCH=$(date +%s)
+		LAST_SEARCH=0
 		SWITCHES=$((SWITCHES + 1))
 		append_history "$ACTIVE" "${ACTIVE_NAME:-$ACTIVE}" "$CHOSEN" "${NEW_NAME:-$CHOSEN}" "$reason" "$CHOSEN_TLS" "$CHOSEN_SPD"
 		logger -t nfqws-watchdog "switched $ACTIVE ($ACTIVE_NAME) -> $CHOSEN ($NEW_NAME) [TLS ${CHOSEN_TLS}ms, speed $((CHOSEN_SPD/1024))KB/s]"
 		write_state "switched" "$CHOSEN" "$tot" "$tot" 0 "$CHOSEN_TLS" "$CHOSEN_SPD" "switched to ${NEW_NAME:-$CHOSEN}"
 	else
 		FAIL_STREAK=0
+		LAST_SEARCH=$(date +%s)
 		logger -t nfqws-watchdog "no better strategy found, keeping $ACTIVE ($ACTIVE_NAME)"
 		write_state "no_better" "$ACTIVE" "$ok" "$tot" "$sc" "$tls" "$spd" "no better strategy found"
 	fi

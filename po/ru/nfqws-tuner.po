@@ -37,6 +37,9 @@ msgstr "в очереди"
 msgid "slow"
 msgstr "медленно"
 
+msgid "IP:443 blocked by ISP (TCP SYN timeout) — nfqws cannot bypass, route via proxy"
+msgstr "IP:443 заблокирован провайдером (таймаут TCP SYN) — nfqws это не обойдёт, нужен прокси"
+
 msgid "score"
 msgstr "рейтинг"
 
@@ -115,8 +118,8 @@ msgstr "Каждая стратегия проверяется изолиров�
 msgid "Checks: <b>site</b> (www.youtube.com, 2 IPs), <b>thumbs</b> (i.ytimg.com), <b>avatars</b> (yt3.ggpht.com, 2 IPs), <b>API</b> (youtubei.googleapis.com, 2 IPs), <b>video node</b>, <b>stream</b> (2 MB video) and optional <b>QUIC</b>."
 msgstr "Проверяются: <b>сайт</b> (www.youtube.com, 2 IP), <b>превью</b> (i.ytimg.com), <b>аватары</b> (yt3.ggpht.com, 2 IP), <b>API</b> (youtubei.googleapis.com, 2 IP), <b>видео-узел</b>, <b>поток</b> (2 МБ видео) и опционально <b>QUIC</b>."
 
-msgid "Amber badges mark probes that passed but exceeded TLS or speed thresholds."
-msgstr "Оранжевым отмечены проверки, которые прошли, но превысили порог TLS или ниже минимальной скорости."
+msgid "Amber badges mark probes that passed but exceeded TLS or speed thresholds; purple (IP) badges mean TCP:443 is blocked by IP before TLS (use a proxy fallback)."
+msgstr "Оранжевым отмечены проверки, которые прошли, но превысили порог TLS или ниже минимальной скорости; фиолетовым (IP) — блокировка по IP:443 до TLS (нужен прокси-фолбэк)."
 
 msgid "Status"
 msgstr "Состояние"

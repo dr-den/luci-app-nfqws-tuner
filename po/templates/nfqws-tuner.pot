@@ -35,6 +35,9 @@ msgstr ""
 msgid "slow"
 msgstr ""
 
+msgid "IP:443 blocked by ISP (TCP SYN timeout) — nfqws cannot bypass, route via proxy"
+msgstr ""
+
 msgid "score"
 msgstr ""
 
@@ -113,7 +116,7 @@ msgstr ""
 msgid "Checks: <b>site</b> (www.youtube.com, 2 IPs), <b>thumbs</b> (i.ytimg.com), <b>avatars</b> (yt3.ggpht.com, 2 IPs), <b>API</b> (youtubei.googleapis.com, 2 IPs), <b>video node</b>, <b>stream</b> (2 MB video) and optional <b>QUIC</b>."
 msgstr ""
 
-msgid "Amber badges mark probes that passed but exceeded TLS or speed thresholds."
+msgid "Amber badges mark probes that passed but exceeded TLS or speed thresholds; purple (IP) badges mean TCP:443 is blocked by IP before TLS (use a proxy fallback)."
 msgstr ""
 
 msgid "Status"

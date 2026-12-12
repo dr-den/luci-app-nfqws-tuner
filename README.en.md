@@ -9,7 +9,7 @@ A LuCI (OpenWrt) application that **automatically deploys `nfqws` ([zapret](http
 - **Self-deploying `nfqws`**: auto-detects OpenWrt CPU architecture (`x86_64`, `arm64`, `arm`, `mipsel`, `mips`, `mips64`, `x86`, `ppc`, `lexra`), installs missing packages (`apk` on OpenWrt 25.x / `opkg` on 24.x and older), downloads `zapret-v*-openwrt-embedded.tar.gz` from GitHub Releases, verifies SHA-256, and installs `/usr/bin/nfqws` — automatically during setup or via the **Install / Update nfqws** button in LuCI.
 - **Strategy list in UCI** (`/etc/config/nfqws`): add, edit, delete, reorder, **bulk import** (`name|parameters` per line).
 - **Isolated test** per strategy (queue **201**, source ports **61000–61999**, `nobody:nogroup`): live traffic is never touched; incoming `SYN-ACK` packets are queued too so `--dpi-desync-autottl` works accurately.
-- **Quality-aware checks** (green = OK, amber = passed but slow/throttled, red = failed):
+- **Quality-aware checks** (green = OK, amber = passed but slow/throttled, purple `(IP)` = IP:443 SYN block before TLS — `nfqws` cannot bypass, use a proxy fallback, red = DPI failure):
   | Label | What is checked |
   |---|---|
   | site | `https://www.youtube.com/` (~1 MB) + 2nd IP stability probe |

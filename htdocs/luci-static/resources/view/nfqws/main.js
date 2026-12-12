@@ -58,8 +58,8 @@ function badgeColor(color, text, title) {
 	}, text);
 }
 
-function badge(ok, text, title, slow) {
-	var color = !ok ? '#c9302c' : (slow ? '#d9822b' : '#2e9d43');
+function badge(ok, text, title, slow, ipBlocked) {
+	var color = ipBlocked ? '#6c5ce7' : (!ok ? '#c9302c' : (slow ? '#d9822b' : '#2e9d43'));
 	return badgeColor(color, text, title);
 }
 
@@ -82,8 +82,10 @@ function renderResult(sid) {
 		var tip = t.url + '\nIP: ' + (t.ip || '—') + '\nHTTP ' + t.code + ', TLS ' + (+t.tls).toFixed(2) + ' s, ' +
 			t.size + ' B, ' + fmtSpeed(t.speed) +
 			(t.slow ? ' (' + _('slow') + ')' : '') +
+			(t.ip_blocked ? '\n' + _('IP:443 blocked by ISP (TCP SYN timeout) — nfqws cannot bypass, route via proxy') : '') +
 			(t.ok ? '' : ', exit ' + t.exit);
-		nodes.push(badge(t.ok, label(t.url), tip, t.slow));
+		var txt = label(t.url) + (t.ip_blocked ? ' (IP)' : '');
+		nodes.push(badge(t.ok, txt, tip, t.slow, t.ip_blocked));
 	});
 	var stream = tests.filter(function(t) { return /videoplayback/.test(t.url); })[0];
 	var shown = stream || tests[0];
@@ -281,7 +283,7 @@ return view.extend({
 		m = new form.Map('nfqws', _('NFQWS strategy tuner'),
 			_('Each strategy is tested in isolation: a temporary nfqws on its own queue (201) handles only the test traffic, live traffic is not touched.') + ' ' +
 			_('Checks: <b>site</b> (www.youtube.com, 2 IPs), <b>thumbs</b> (i.ytimg.com), <b>avatars</b> (yt3.ggpht.com, 2 IPs), <b>API</b> (youtubei.googleapis.com, 2 IPs), <b>video node</b>, <b>stream</b> (2 MB video) and optional <b>QUIC</b>.') + ' ' +
-			_('Amber badges mark probes that passed but exceeded TLS or speed thresholds.'));
+			_('Amber badges mark probes that passed but exceeded TLS or speed thresholds; purple (IP) badges mean TCP:443 is blocked by IP before TLS (use a proxy fallback).'));
 
 		/* ---------- status & bulk actions ---------- */
 		s = m.section(form.NamedSection, 'main', 'main', _('Status'));

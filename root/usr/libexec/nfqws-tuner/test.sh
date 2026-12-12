@@ -129,7 +129,7 @@ curl_probe() {
 	asnobody /usr/bin/curl -s -o /dev/null $range \
 		--local-port "$PORTS" --connect-timeout 4 -m "$TIMEOUT" --tlsv1.3 \
 		--resolve "$host:443:$ip" \
-		-w '%{http_code} %{size_download} %{speed_download} %{time_appconnect} %{exitcode}' \
+		-w '%{http_code} %{size_download} %{speed_download} %{time_appconnect} %{exitcode} %{time_connect}' \
 		"$url" 2>/dev/null
 }
 
@@ -187,7 +187,8 @@ ${VURL:-nourl://videoplayback}"
 fi
 
 printf '{"args":"%s","gv":"%s","results":[' "$(json_esc "$ARGS")" "$GV"
-first=1; ok=0; total=0; slow_count=0
+first=1; ok=0; total=0; slow_count=0; ip_blocked_count=0
+dpi_ok=0; dpi_total=0; ytimg_ip_blocked=false
 tls_sum_ms=0; tls_cnt=0; stream_speed=0
 
 for url in $TARGETS; do
@@ -195,7 +196,7 @@ for url in $TARGETS; do
 	host=${url#https://}; host=${host%%/*}
 	ip=$(resolve_ip "$host" 1)
 	if [ -z "$ip" ]; then
-		r="000 0 0 0 6"
+		r="000 0 0 0 6 0"
 	else
 		case "$url" in
 			*/videoplayback*) range="-r $STREAM_RANGE" ;;
@@ -204,10 +205,21 @@ for url in $TARGETS; do
 		r=$(curl_probe "$host" "$ip" "$url" "$range")
 	fi
 	set -- $r
-	code=$(num "$1"); size=$(num "$2"); speed=$(num "$3"); tls=$(num "$4"); ec=$(num "${5:-99}")
+	code=$(num "$1"); size=$(num "$2"); speed=$(num "$3"); tls=$(num "$4"); ec=$(num "${5:-99}"); tcp=$(num "${6:-0}")
 	pass=false
 	slow=false
+	ip_blocked=false
 	[ "$ec" = 0 ] && [ "$code" != 0 ] && [ "$code" != 000 ] && pass=true
+
+	# Detect IP:443 SYN-level blackhole (TCP connect never completes, time_connect == 0).
+	# nfqws operates after TCP handshake on TLS ClientHello and cannot bypass IP-level drops.
+	if ! $pass && [ -n "$ip" ]; then
+		if [ "$ec" = 28 ] || [ "$ec" = 7 ]; then
+			if awk -v t="$tcp" 'BEGIN{exit !(t == 0)}'; then
+				ip_blocked=true
+			fi
+		fi
+	fi
 
 	# Second stability probe on a distinct IP in full mode for multi-IP DPI-filtered hosts
 	if $pass && [ "$MODE" = "full" ]; then
@@ -217,10 +229,10 @@ for url in $TARGETS; do
 				if [ -n "$ip2" ]; then
 					r2=$(curl_probe "$host" "$ip2" "https://$host/generate_204" "")
 					set -- $r2
-					c2=$(num "$1"); t2=$(num "$4"); e2=$(num "${5:-99}")
+					c2=$(num "$1"); t2=$(num "$4"); e2=$(num "${5:-99}"); tcp2=$(num "${6:-0}")
 					if [ "$e2" != 0 ] || [ "$c2" = 0 ] || [ "$c2" = 000 ]; then
 						pass=false
-						code=$c2; ec=$e2; ip="$ip/$ip2"
+						code=$c2; ec=$e2; tcp=$tcp2; ip="$ip/$ip2"
 					else
 						# Keep the worse (higher) TLS time so stalls are visible
 						tls=$(awk -v a="$tls" -v b="$t2" 'BEGIN{printf "%.6f", (b>a)?b:a}')
@@ -243,39 +255,57 @@ for url in $TARGETS; do
 	esac
 
 	tls_ms=$(awk -v t="$tls" 'BEGIN{printf "%d", t*1000}')
-	if $pass; then
-		[ "$tls_ms" -gt "$MAX_TLS_MS" ] && slow=true
-		tls_sum_ms=$((tls_sum_ms + tls_ms))
-		tls_cnt=$((tls_cnt + 1))
-		ok=$((ok+1))
-		$slow && slow_count=$((slow_count+1))
+	if $ip_blocked; then
+		ip_blocked_count=$((ip_blocked_count + 1))
+		if [ "$host" = "i.ytimg.com" ]; then
+			# Static thumbnail host blocked by IP:443: report clearly, but do not blame nfqws
+			ytimg_ip_blocked=true
+		else
+			dpi_total=$((dpi_total + 1))
+		fi
+	else
+		dpi_total=$((dpi_total + 1))
+		if $pass; then
+			[ "$tls_ms" -gt "$MAX_TLS_MS" ] && slow=true
+			tls_sum_ms=$((tls_sum_ms + tls_ms))
+			tls_cnt=$((tls_cnt + 1))
+			ok=$((ok+1))
+			dpi_ok=$((dpi_ok + 1))
+			$slow && slow_count=$((slow_count+1))
+		fi
 	fi
 
 	[ $first = 1 ] || printf ','
 	first=0
-	printf '{"url":"%s","ip":"%s","code":"%s","size":%s,"speed":%s,"tls":%s,"exit":%s,"ok":%s,"slow":%s}' \
-		"$url" "$ip" "$code" "${size%.*}" "${speed%.*}" "$tls" "$ec" "$pass" "$slow"
+	printf '{"url":"%s","ip":"%s","code":"%s","size":%s,"speed":%s,"tcp":%s,"tls":%s,"exit":%s,"ok":%s,"slow":%s,"ip_blocked":%s}' \
+		"$url" "$ip" "$code" "${size%.*}" "${speed%.*}" "$tcp" "$tls" "$ec" "$pass" "$slow" "$ip_blocked"
 done
 
 # Optional real QUIC (UDP 443) Initial -> Server Initial/Handshake verification (SCID/DCID matched)
 if [ "$TEST_QUIC" = 1 ] && [ -x "$PROBE_UC" ] && [ -f "$PROBES_DIR/quic_youtube.bin" ]; then
 	total=$((total+1))
+	dpi_total=$((dpi_total+1))
 	qip1=$(resolve_ip www.youtube.com 1)
 	qip2=$(resolve_ip i.ytimg.com 1)
 	qpass=false; qslow=false; qms=0; qec=28; qcode="000"
-	if [ -n "$qip1" ] && [ -n "$qip2" ]; then
+	if [ -n "$qip1" ]; then
 		sp_base=$((61500 + ($$ % 300)))
 		qr1=$(asnobody /usr/bin/ucode "$PROBE_UC" "$qip1" 443 "$sp_base" "$PROBES_DIR/quic_youtube.bin" 1800 2>/dev/null)
-		qr2=$(asnobody /usr/bin/ucode "$PROBE_UC" "$qip2" 443 "$((sp_base + 50))" "$PROBES_DIR/quic_ytimg.bin" 1800 2>/dev/null)
 		ok1=$(printf '%s' "$qr1" | jsonfilter -e '@.ok' 2>/dev/null)
-		ok2=$(printf '%s' "$qr2" | jsonfilter -e '@.ok' 2>/dev/null)
 		ms1=$(printf '%s' "$qr1" | jsonfilter -e '@.ms' 2>/dev/null); ms1=$(num "$ms1")
-		ms2=$(printf '%s' "$qr2" | jsonfilter -e '@.ms' 2>/dev/null); ms2=$(num "$ms2")
+		if $ytimg_ip_blocked || [ -z "$qip2" ]; then
+			ok2="$ok1"; ms2="$ms1"
+		else
+			qr2=$(asnobody /usr/bin/ucode "$PROBE_UC" "$qip2" 443 "$((sp_base + 50))" "$PROBES_DIR/quic_ytimg.bin" 1800 2>/dev/null)
+			ok2=$(printf '%s' "$qr2" | jsonfilter -e '@.ok' 2>/dev/null)
+			ms2=$(printf '%s' "$qr2" | jsonfilter -e '@.ms' 2>/dev/null); ms2=$(num "$ms2")
+		fi
 		qms=$((ms1 > ms2 ? ms1 : ms2))
 		if [ "$ok1" = "true" ] && [ "$ok2" = "true" ]; then
 			qpass=true; qec=0; qcode="QUIC"
 			[ "$qms" -gt "$MAX_TLS_MS" ] && qslow=true
 			ok=$((ok+1))
+			dpi_ok=$((dpi_ok+1))
 			$qslow && slow_count=$((slow_count+1))
 		fi
 	else
@@ -284,14 +314,14 @@ if [ "$TEST_QUIC" = 1 ] && [ -x "$PROBE_UC" ] && [ -f "$PROBES_DIR/quic_youtube.
 	qtls=$(awk -v m="$qms" 'BEGIN{printf "%.6f", m/1000}')
 	[ $first = 1 ] || printf ','
 	first=0
-	printf '{"url":"quic://www.youtube.com","ip":"%s","code":"%s","size":0,"speed":0,"tls":%s,"exit":%s,"ok":%s,"slow":%s}' \
+	printf '{"url":"quic://www.youtube.com","ip":"%s","code":"%s","size":0,"speed":0,"tcp":0,"tls":%s,"exit":%s,"ok":%s,"slow":%s,"ip_blocked":false}' \
 		"$qip1" "$qcode" "$qtls" "$qec" "$qpass" "$qslow"
 fi
 
 avg_tls=0
 [ "$tls_cnt" -gt 0 ] && avg_tls=$((tls_sum_ms / tls_cnt))
 
-score=$(awk -v ok="$ok" -v tot="$total" -v sc="$slow_count" -v spd="${stream_speed:-0}" -v tls="$avg_tls" '
+score=$(awk -v ok="$dpi_ok" -v tot="$dpi_total" -v sc="$slow_count" -v spd="${stream_speed:-0}" -v tls="$avg_tls" '
 BEGIN {
 	base = (ok == tot && tot > 0) ? 600 : (tot > 0 ? int(ok * 400 / tot) : 0);
 	pen = sc * 120;
@@ -304,7 +334,7 @@ BEGIN {
 }')
 
 healthy=false
-[ "$ok" = "$total" ] && [ "$total" -gt 0 ] && [ "$slow_count" = 0 ] && healthy=true
+[ "$dpi_ok" = "$dpi_total" ] && [ "$dpi_total" -gt 0 ] && [ "$slow_count" = 0 ] && healthy=true
 
-printf '],"ok":%d,"total":%d,"slow_count":%d,"avg_tls":%d,"stream_speed":%s,"score":%d,"healthy":%s}\n' \
-	"$ok" "$total" "$slow_count" "$avg_tls" "${stream_speed:-0}" "$score" "$healthy"
+printf '],"ok":%d,"total":%d,"slow_count":%d,"ip_blocked_count":%d,"avg_tls":%d,"stream_speed":%s,"score":%d,"healthy":%s}\n' \
+	"$ok" "$total" "$slow_count" "$ip_blocked_count" "$avg_tls" "${stream_speed:-0}" "$score" "$healthy"

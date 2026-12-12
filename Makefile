@@ -18,7 +18,7 @@ LUCI_DEPENDS:=+luci-base +rpcd-mod-ucode +ucode-mod-socket +curl +jsonfilter +nf
 LUCI_PKGARCH:=all
 
 PKG_NAME:=luci-app-nfqws-tuner
-PKG_VERSION:=1.1.0
+PKG_VERSION:=1.1.1
 PKG_RELEASE:=1
 PKG_LICENSE:=MIT
 PKG_LICENSE_FILES:=LICENSE
