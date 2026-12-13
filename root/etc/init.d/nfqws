@@ -89,8 +89,13 @@ rules_add() {
 				ct original packets 1-12 counter queue flags bypass to "$QNUM"
 			;;
 		block)
-			nft add rule inet zapret postrouting meta mark "$MARK" udp dport 443 \
-				counter reject
+			# nftables only allows reject in input/forward/output hooks (not postrouting)
+			nft add chain inet zapret output '{ type filter hook output priority filter; policy accept; }'
+			nft add chain inet zapret forward '{ type filter hook forward priority filter; policy accept; }'
+			nft add rule inet zapret output meta mark "$MARK" udp dport 443 \
+				counter reject with icmpx type port-unreachable
+			nft add rule inet zapret forward meta mark "$MARK" udp dport 443 \
+				counter reject with icmpx type port-unreachable
 			;;
 	esac
 }
